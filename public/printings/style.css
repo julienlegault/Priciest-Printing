@@ -624,12 +624,55 @@ button:hover {
   color: var(--text);
 }
 
-.how-to-play ul {
-  margin: 0;
-  padding-left: 20px;
+.how-to-play > p {
+  font-size: 1.05rem;
+}
+
+.how-to-play-grid {
   display: grid;
-  gap: 6px;
+  grid-template-columns: 100px minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
   text-align: left;
+}
+
+.how-to-play-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 10px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+
+.how-to-play .how-to-play-info {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  align-self: stretch;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.how-to-play-label:nth-last-child(2),
+.how-to-play-info:last-child {
+  border-bottom: 0;
+}
+
+.how-to-play-info-list {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+}
+
+.how-to-play .how-to-play-line {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+  margin: 0;
 }
 
 .results-row {

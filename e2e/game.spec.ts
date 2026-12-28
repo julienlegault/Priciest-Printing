@@ -29,6 +29,55 @@ test("footer shows social links and the fan content disclaimer", async ({ page }
   }
 });
 
+test("how-to-play lays out set, price, and year in a readable grid", async ({ page }) => {
+  await page.goto("/index.html");
+
+  const help = page.locator("#howToPlay");
+  const grid = help.locator(".how-to-play-grid");
+  await expect(grid.locator(".how-to-play-label")).toHaveText(["Set", "Price", "Year"]);
+  await expect(grid.locator(".how-to-play-line")).toHaveText([
+    "🟩 correct set",
+    "🟨 a full word matches the correct set",
+    "🟥 no match.",
+    "🟩 exact year",
+    "🟨 within 2 years",
+    "🟥 farther.",
+  ]);
+  const emojiLabels = grid.locator('[role="img"]');
+  await expect(emojiLabels).toHaveCount(10);
+  expect(await emojiLabels.evaluateAll(elements => elements.map(element => element.getAttribute("aria-label")))).toEqual([
+    "Green", "Yellow", "Red",
+    "Green", "Yellow", "Orange", "Red",
+    "Green", "Yellow", "Red",
+  ]);
+  await expect(grid.locator(".how-to-play-info").nth(1)).toContainText(
+    "Heat-map from 🟩 green (closest) through 🟨 yellow/🟧 orange to 🟥 red (farthest); dark box = no printing data.",
+  );
+  await expect(help.locator("p").first()).toHaveCSS("font-size", "16.8px");
+
+  const styles = await grid.evaluate(element => {
+    const computed = getComputedStyle(element);
+    return {
+      columns: computed.gridTemplateColumns,
+      border: computed.borderTopWidth,
+      cellDivider: getComputedStyle(element.querySelector(".how-to-play-label")!).borderRightWidth,
+    };
+  });
+  expect(styles.columns.split(" ")).toHaveLength(2);
+  expect(styles.border).not.toBe("0px");
+  expect(styles.cellDivider).not.toBe("0px");
+  await expect(grid.locator(".how-to-play-label").first()).toHaveCSS("display", "flex");
+
+  const [priceLabel, priceInfo] = await Promise.all([
+    grid.locator(".how-to-play-label").nth(1).boundingBox(),
+    grid.locator(".how-to-play-info").nth(1).boundingBox(),
+  ]);
+  expect(priceLabel).not.toBeNull();
+  expect(priceInfo).not.toBeNull();
+  expect(priceInfo!.y).toBe(priceLabel!.y);
+  expect(priceInfo!.height).toBe(priceLabel!.height);
+});
+
 test("the loaded game's how-to-play box stays above the footer", async ({ page }) => {
   await startMode(page, "practice");
 
