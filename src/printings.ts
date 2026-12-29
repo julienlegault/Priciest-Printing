@@ -197,9 +197,8 @@ const preloadedImageUrls = new Set<string>();
   window.addEventListener("mouseleave", stopDragging);
 })();
 
-const RNG_MULTIPLIER = 9301;
-const RNG_INCREMENT = 49297;
-const RNG_MODULUS = 233280;
+// Fixed so every player gets the same daily shuffle order.
+const DAILY_SHUFFLE_SEED = 20260101;
 
 const PRICE_COLOR_CLOSE = { r: 46, g: 204, b: 113 };
 const PRICE_COLOR_FAR = { r: 231, g: 76, b: 60 };
@@ -217,11 +216,24 @@ const ANSWER_CARD_FRAME_CLASS = "card-frame-answer";
 const MAX_GUESS_COUNT = 20;
 const SHARE_ROW_LENGTH = 10;
 
-function seededRandom(seed: number) {
+function createSeededRandom(seed: number) {
+  // mulberry32
   return () => {
-    seed = (seed * RNG_MULTIPLIER + RNG_INCREMENT) % RNG_MODULUS;
-    return seed / RNG_MODULUS;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+function shuffleWithSeed<T>(items: T[], seed: number): T[] {
+  const rand = createSeededRandom(seed);
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
 }
 
 function getUtcDateKey(date: Date) {
@@ -235,14 +247,9 @@ function getEstResetDateKey(): string {
   return getUtcDateKey(new Date(Date.now() - EST_RESET_OFFSET_MS));
 }
 
-function getDailyIndex(max: number) {
-  const today = getEstResetDateKey();
-  let seed = 0;
-  for (const c of today) {
-    seed += c.charCodeAt(0);
-  }
-  const rand = seededRandom(seed);
-  return Math.floor(rand() * max);
+function getDayNumber(dateKey: string): number {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
 }
 
 function getTodayKey() {
@@ -382,19 +389,17 @@ function saveDailyPlayRecord(
   persistDailyPlayStore(prunedStore);
 }
 
-function getPracticeIndex(max: number) {
-  return Math.floor(Math.random() * max);
-}
-
-function getCardIndex(max: number, mode: GameMode) {
-  return mode === "daily" ? getDailyIndex(max) : getPracticeIndex(max);
-}
-
 function getCardCandidates(cards: CardListItem[], mode: GameMode): CardListItem[] {
   if (!cards.length) {
     return [];
   }
-  const startIndex = getCardIndex(cards.length, mode);
+  if (mode === "daily") {
+    // Each day takes the next slot in a fixed shuffle, so no card repeats until the list is exhausted.
+    const shuffled = shuffleWithSeed(cards, DAILY_SHUFFLE_SEED);
+    const startIndex = getDayNumber(getEstResetDateKey()) % shuffled.length;
+    return [...shuffled.slice(startIndex), ...shuffled.slice(0, startIndex)];
+  }
+  const startIndex = Math.floor(Math.random() * cards.length);
   return [...cards.slice(startIndex), ...cards.slice(0, startIndex)];
 }
 
